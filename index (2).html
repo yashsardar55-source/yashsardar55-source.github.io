@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Highway Dodge</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f1720">
+<meta name="claude:search" content="A car racing dodge game in Hinglish. You steer between three lanes to avoid oncoming cars while the speed keeps rising. Night highway look with a green and yellow auto-rickshaw as the player; also called a traffic dodge or road rush game.">
+<style>
+:root{color-scheme:light;--bg:#e9eef3;--ink:#17222e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1720;--ink:#eef3f7}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1720;--ink:#eef3f7}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:8px;touch-action:none;user-select:none;-webkit-user-select:none}
+header{display:flex;justify-content:space-between;width:min(360px,94%);padding-top:8px;font-weight:700}
+#wrap{position:relative;flex:1;min-height:0;aspect-ratio:3/5;max-width:96%}
+canvas{width:100%;height:100%;object-fit:contain;display:block}
+#msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#0f1720cc;color:#fff;text-align:center;padding:16px}
+#msg[hidden]{display:none}
+button{font:700 1.1rem system-ui,sans-serif;border:0;border-radius:10px;padding:14px 24px;background:#ff8a1f;color:#17222e}
+nav{display:flex;gap:12px;width:min(360px,94%);padding-bottom:10px}
+nav button{flex:1;font-size:1.6rem}
+</style>
+</head>
+<body>
+<header><span>Score: <span id="s">0</span></span><span>Best: <span id="b">0</span></span></header>
+<div id="wrap">
+<canvas id="c" width="300" height="500"></canvas>
+<div id="msg"><h2 id="t">Desi Racer</h2><p id="p">Saamne wali gaadiyon se bacho. Buttons, arrow keys ya road par tap karo.</p><button id="go">Start karo</button></div>
+</div>
+<nav><button id="l" aria-label="Left">◀</button><button id="r" aria-label="Right">▶</button></nav>
+<script>
+const $=id=>document.getElementById(id),x=$('c').getContext('2d');
+let lane=1,px=150,cars=[],score=0,road=0,gap=0,on=false,last=0,best=0;
+try{best=+localStorage.getItem('best')||0}catch(e){}
+$('b').textContent=best;
+const at=l=>50+l*100;
+const move=d=>{if(on)lane=Math.max(0,Math.min(2,lane+d))};
+function car(cx,y,col){
+x.fillStyle='#000';for(const dx of[-28,20])for(const dy of[8,56])x.fillRect(cx+dx,y+dy,8,18);
+x.fillStyle=col;x.beginPath();x.roundRect(cx-24,y,48,84,12);x.fill();
+x.fillStyle='#bfe3ff';x.fillRect(cx-17,y+20,34,16);x.fillRect(cx-17,y+56,34,10);
+}
+function auto(cx,y){
+x.fillStyle='#000';x.fillRect(cx-4,y-4,8,18);x.fillRect(cx-29,y+56,8,22);x.fillRect(cx+21,y+56,8,22);
+x.fillStyle='#168a4a';x.beginPath();x.roundRect(cx-24,y+8,48,76,[22,22,8,8]);x.fill();
+x.fillStyle='#ffd21f';x.beginPath();x.roundRect(cx-20,y+32,40,46,8);x.fill();
+x.fillStyle='#bfe3ff';x.fillRect(cx-15,y+18,30,11);
+}
+function draw(){
+x.fillStyle='#3b4652';x.fillRect(0,0,300,500);
+x.fillStyle='#ffd84d';x.fillRect(0,0,5,500);x.fillRect(295,0,5,500);
+x.fillStyle='#fff';for(let y=road-60;y<500;y+=60){x.fillRect(98,y,4,30);x.fillRect(198,y,4,30)}
+cars.forEach(c=>car(at(c.l),c.y,c.c));
+auto(px,400);
+}
+function loop(t){
+if(!on)return;
+const dt=Math.min((t-last)/1000,.05);last=t;
+const v=220+score*8;
+road=(road+v*dt)%60;gap-=v*dt;
+if(gap<=0){cars.push({l:Math.random()*3|0,y:-90,c:['#e5484d','#3b82f6','#2fb673','#a66bea'][Math.random()*4|0]});gap=230}
+px+=(at(lane)-px)*Math.min(1,dt*18);
+for(const c of cars){c.y+=v*dt;if(Math.abs(at(c.l)-px)<46&&c.y+80>400&&c.y<480)return end()}
+const n=cars.length;cars=cars.filter(c=>c.y<500);
+score+=n-cars.length;$('s').textContent=score;
+draw();requestAnimationFrame(loop);
+}
+function end(){
+on=false;draw();
+if(score>best){best=score;try{localStorage.setItem('best',best)}catch(e){}$('b').textContent=best}
+$('t').textContent='Takkar ho gayi!';$('p').textContent='Aapka score: '+score;$('go').textContent='Phir se khelo';$('msg').hidden=false;
+}
+$('go').onclick=()=>{lane=1;px=150;cars=[];score=0;gap=0;on=true;$('s').textContent=0;$('msg').hidden=true;last=performance.now();requestAnimationFrame(loop)};
+$('l').onpointerdown=()=>move(-1);$('r').onpointerdown=()=>move(1);
+$('c').onpointerdown=e=>{const b=e.target.getBoundingClientRect();move(e.clientX<b.left+b.width/2?-1:1)};
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)});
+draw();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
